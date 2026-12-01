@@ -1,5 +1,6 @@
 import unittest
 from datetime import date, datetime, timedelta
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 from app.services.google_sheets_worker import GoogleSheetsWorker
 from app.services.google_calendar_worker import GoogleCalendarWorker
@@ -29,6 +30,39 @@ class TestGoogleIntegrations(unittest.TestCase):
         sid3, gid3 = GoogleSheetsWorker.extract_sheet_id("bare_sheet_id_only_123")
         self.assertEqual(sid3, "bare_sheet_id_only_123")
         self.assertIsNone(gid3)
+
+    def test_google_sheets_locale_selects_date_order(self):
+        self.assertFalse(GoogleSheetsWorker.locale_uses_day_first_dates("en_US"))
+        self.assertFalse(GoogleSheetsWorker.locale_uses_day_first_dates("es_US"))
+        self.assertFalse(GoogleSheetsWorker.locale_uses_day_first_dates("en-PH"))
+        self.assertTrue(GoogleSheetsWorker.locale_uses_day_first_dates("en_IN"))
+        self.assertTrue(GoogleSheetsWorker.locale_uses_day_first_dates(None))
+
+    def test_google_sheets_fetch_preserves_locale_date_order(self):
+        service = unittest.mock.Mock()
+        service.spreadsheets.return_value.get.return_value.execute.return_value = {
+            "properties": {"locale": "en_US"}
+        }
+        service.spreadsheets.return_value.values.return_value.get.return_value.execute.return_value = {
+            "values": [
+                ["Date", "Call Status"],
+                ["12/1/2026", "Connected"]
+            ]
+        }
+        with (
+            patch("app.services.google_sheets_worker.os.path.exists", return_value=True),
+            patch(
+                "app.services.google_sheets_worker.service_account.Credentials.from_service_account_file"
+            ),
+            patch("app.services.google_sheets_worker.build", return_value=service)
+        ):
+            dataframe = GoogleSheetsWorker.fetch_via_service_account(
+                "spreadsheet-id",
+                tab_name="Calls",
+                key_path="test-key.json"
+            )
+
+        self.assertFalse(dataframe.attrs["date_dayfirst"])
 
     def test_google_sheets_rows_wider_than_header_are_preserved(self):
         dataframe = GoogleSheetsWorker._values_to_dataframe([

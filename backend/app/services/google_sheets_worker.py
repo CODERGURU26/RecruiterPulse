@@ -25,6 +25,14 @@ class GoogleSheetsWorker:
 
     SHEET_ID_REGEX = re.compile(r"/spreadsheets/d/([a-zA-Z0-9-_]+)")
     GID_REGEX = re.compile(r"[?&#]gid=([0-9]+)")
+    MONTH_FIRST_REGIONS = {"us", "ph"}
+
+    @classmethod
+    def locale_uses_day_first_dates(cls, locale: Optional[str]) -> bool:
+        """Google Sheets formats numeric dates according to the spreadsheet locale."""
+        normalized_locale = (locale or "").replace("-", "_").lower()
+        region = normalized_locale.rsplit("_", 1)[-1]
+        return region not in cls.MONTH_FIRST_REGIONS
 
     @classmethod
     def extract_sheet_id(cls, url_or_id: str) -> Tuple[str, Optional[str]]:
@@ -88,11 +96,11 @@ class GoogleSheetsWorker:
         creds = service_account.Credentials.from_service_account_file(key_file, scopes=scopes)
         service = build("sheets", "v4", credentials=creds)
 
+        metadata = service.spreadsheets().get(
+            spreadsheetId=spreadsheet_id,
+            fields="properties(locale),sheets.properties(sheetId,title)"
+        ).execute()
         if not tab_name and gid:
-            metadata = service.spreadsheets().get(
-                spreadsheetId=spreadsheet_id,
-                fields="sheets.properties(sheetId,title)"
-            ).execute()
             tab_name = next(
                 (
                     sheet["properties"]["title"]
@@ -115,7 +123,10 @@ class GoogleSheetsWorker:
         ).execute()
 
         values = result.get("values", [])
-        return cls._values_to_dataframe(values)
+        dataframe = cls._values_to_dataframe(values)
+        spreadsheet_locale = metadata.get("properties", {}).get("locale")
+        dataframe.attrs["date_dayfirst"] = cls.locale_uses_day_first_dates(spreadsheet_locale)
+        return dataframe
 
     @classmethod
     def list_spreadsheet_tabs(cls, spreadsheet_id: str) -> List[Dict[str, str]]:

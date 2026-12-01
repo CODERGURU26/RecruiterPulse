@@ -108,7 +108,7 @@ Saved edits are recorded in the audit log and are preserved from automatic refre
 
 Recruiters with no counted calls for the reporting date are left out of the report. Blank call statuses do not count as calls. A row is counted when it has a valid reporting date and a classifiable call status; `Not Connected` counts as not connected, not connected. Totals equal connected plus not-connected calls. Roles are drawn from counted call rows. When a candidate identifier is available, duplicate candidate/status rows may be removed.
 
-The reporting date uses the workspace timezone (currently Asia/Kolkata). Check that the sheet's dates represent the day the calls were made.
+The reporting date uses the workspace timezone (currently Asia/Kolkata). Google Sheets date strings are interpreted using the spreadsheet locale; confirm it under **File → Settings → Locale** if dates such as `12/1/2026` are ambiguous. Check that the sheet's dates represent the day the calls were made.
 
 ## 6. One-time imports
 

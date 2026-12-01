@@ -49,6 +49,26 @@ class TestCalculationEngine(unittest.TestCase):
         self.assertEqual(result.not_connected_calls, 1)  # RNR
         self.assertAlmostEqual(result.connected_rate, 66.67, places=2)
 
+    def test_month_first_sheet_dates_match_first_day_of_month(self):
+        df = pd.DataFrame({
+            "Date": ["12/1/2026", "11/30/2026"],
+            "Candidate": ["C1", "C2"],
+            "Status": ["Connected", "Connected"],
+            "Role": ["Java", "Python"]
+        })
+
+        result = CalculationEngine.calculate_recruiter_activity(
+            df=df,
+            column_mapping=self.column_mapping,
+            status_taxonomy=self.taxonomy,
+            target_date=date(2026, 12, 1),
+            date_dayfirst=False
+        )
+
+        self.assertEqual(result.total_calls, 1)
+        self.assertEqual(result.connected_calls, 1)
+        self.assertEqual(result.job_roles, ["Java"])
+
     def test_deduplication_safeguard(self):
         """Tests that duplicate calls to the same candidate with identical status are deduplicated."""
         df = pd.DataFrame({

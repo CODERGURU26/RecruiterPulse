@@ -114,6 +114,7 @@ async def process_real_file(
         content = await file.read()
         await file.close()
         filename = getattr(file, "filename", "") or "recruiter_data.xlsx"
+        google_date_dayfirst = None
     else:
         parsed_url = urlparse(google_sheet_url)
         if parsed_url.scheme != "https" or parsed_url.hostname not in ("docs.google.com", "www.docs.google.com"):
@@ -125,6 +126,7 @@ async def process_real_file(
             google_df = await GoogleSheetsWorker.fetch_sheet_dataframe(google_sheet_url)
             if google_df.empty:
                 raise ValueError("The selected Google Sheets tab is empty.")
+            google_date_dayfirst = google_df.attrs.get("date_dayfirst")
             content = google_df.to_csv(index=False).encode("utf-8")
             filename = "google_sheet.csv"
         except Exception as exc:
@@ -336,7 +338,8 @@ async def process_real_file(
                 df=group_df,
                 column_mapping=col_mapping,
                 status_taxonomy=taxonomy_lookup,
-                target_date=target_date
+                target_date=target_date,
+                date_dayfirst=google_date_dayfirst if google_date_dayfirst is not None else True
             )
             all_unmapped.update(calc_res.unmapped_statuses)
 
@@ -407,7 +410,8 @@ async def process_real_file(
             df=overall_df,
             column_mapping=col_mapping,
             status_taxonomy=taxonomy_lookup,
-            target_date=target_date
+            target_date=target_date,
+            date_dayfirst=google_date_dayfirst if google_date_dayfirst is not None else True
         )
 
     else:
@@ -430,7 +434,8 @@ async def process_real_file(
             df=df,
             column_mapping=col_mapping,
             status_taxonomy=taxonomy_lookup,
-            target_date=target_date
+            target_date=target_date,
+            date_dayfirst=google_date_dayfirst if google_date_dayfirst is not None else True
         )
         all_unmapped.update(overall_calc_res.unmapped_statuses)
 

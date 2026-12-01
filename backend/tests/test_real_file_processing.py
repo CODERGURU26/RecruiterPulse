@@ -277,6 +277,53 @@ class TestRealFileProcessing(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.json()["metrics"]["total_calls"], 1)
         self.assertEqual(response.json()["metrics"]["job_roles"], ["Current Role"])
 
+    async def test_google_sheet_analysis_uses_sheet_locale_for_month_first_dates(self):
+        db = self.session_factory()
+        workspace = Workspace(
+            id="month-first-google-workspace",
+            name="Month First Google Test",
+            slug="month-first-google-test",
+            timezone="Asia/Kolkata"
+        )
+        db.add(workspace)
+        db.add(StatusTaxonomy(
+            workspace_id=workspace.id,
+            raw_status="connected",
+            category=CallCategory.CONNECTED,
+            is_default=True
+        ))
+        db.commit()
+        workspace_id = workspace.id
+        db.close()
+
+        google_dataframe = pd.DataFrame({
+            "Date": ["12/1/2026", "11/30/2026"],
+            "Call Status": ["Connected", "Connected"],
+            "Candidate": ["Today Candidate", "Yesterday Candidate"],
+            "Profile": ["Java Engineer", "Python Engineer"]
+        })
+        google_dataframe.attrs["date_dayfirst"] = False
+
+        transport = httpx.ASGITransport(app=app)
+        with patch(
+            "app.api.v1.data_sources.GoogleSheetsWorker.fetch_sheet_dataframe",
+            new=AsyncMock(return_value=google_dataframe)
+        ):
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+                response = await client.post(
+                    "/api/v1/data-sources/process-real-file",
+                    data={
+                        "workspace_id": workspace_id,
+                        "target_date_str": "2026-12-01",
+                        "recruiter_name": "Today Recruiter",
+                        "google_sheet_url": "https://docs.google.com/spreadsheets/d/example/edit?gid=123"
+                    }
+                )
+
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["metrics"]["total_calls"], 1)
+        self.assertEqual(response.json()["metrics"]["job_roles"], ["Java Engineer"])
+
     async def test_live_sheet_registration_saves_explicit_tab_and_rejects_job_source(self):
         db = self.session_factory()
         workspace = Workspace(

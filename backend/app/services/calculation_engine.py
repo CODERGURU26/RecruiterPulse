@@ -55,11 +55,11 @@ class CalculationEngine:
     """
 
     @staticmethod
-    def parse_date_series(series: pd.Series) -> pd.Series:
+    def parse_date_series(series: pd.Series, dayfirst: bool = True) -> pd.Series:
         """Fast vectorized parsing of heterogeneous date strings into standardized datetime objects."""
         s_clean = series.astype(str).str.strip()
-        # 1. Vectorized mixed-format parsing with dayfirst=True for Indian conventions
-        parsed = pd.to_datetime(s_clean, format="mixed", dayfirst=True, errors="coerce")
+        # 1. Vectorized mixed-format parsing using the source's date convention
+        parsed = pd.to_datetime(s_clean, format="mixed", dayfirst=dayfirst, errors="coerce")
         # 2. Correct any YYYY-MM-DD or YYYY/MM/DD ISO rows where day/month might invert
         iso_mask = s_clean.str.match(r"^\d{4}[-/.]")
         if iso_mask.any():
@@ -74,7 +74,8 @@ class CalculationEngine:
         df: pd.DataFrame,
         column_mapping: Dict[StandardField, str],
         status_taxonomy: Dict[str, CallCategory],
-        target_date: Optional[date] = None
+        target_date: Optional[date] = None,
+        date_dayfirst: bool = True
     ) -> RecruiterMetricsResult:
         """
         Executes calling calculation pipeline on raw spreadsheet DataFrame.
@@ -96,7 +97,10 @@ class CalculationEngine:
 
         # 1. Date Filtering
         if date_col and date_col in clean_df.columns:
-            clean_df["_parsed_date"] = cls.parse_date_series(clean_df[date_col])
+            clean_df["_parsed_date"] = cls.parse_date_series(
+                clean_df[date_col],
+                dayfirst=date_dayfirst
+            )
             clean_df = clean_df.dropna(subset=["_parsed_date"])
             filtered_df = clean_df[clean_df["_parsed_date"].dt.date == target_date].copy()
         else:

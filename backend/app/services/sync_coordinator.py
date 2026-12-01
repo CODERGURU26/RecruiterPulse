@@ -135,7 +135,8 @@ class SyncCoordinator:
                     df=df,
                     column_mapping=col_map,
                     status_taxonomy=taxonomy_lookup,
-                    target_date=reporting_date
+                    target_date=reporting_date,
+                    date_dayfirst=bool(df.attrs.get("date_dayfirst", True))
                 )
                 recruiter_metrics_map[rec.id] = metrics_res
                 ds.last_synced_at = datetime.now(ZoneInfo(workspace.timezone))
